@@ -22,8 +22,12 @@ main() {
 
   tag="${LEMBAR_VERSION:-}"
   if [ -z "$tag" ]; then
-    tag="$(curl -fsSL "https://api.github.com/repos/$REPO/releases/latest" | sed -n 's/.*"tag_name": *"\([^"]*\)".*/\1/p' | head -n1)"
-    [ -n "$tag" ] || die "Couldn't find the latest release of $REPO."
+    # The releases page redirects to the latest tag, with no rate limit; the API is the fallback.
+    tag="$(curl -fsSLI -o /dev/null -w '%{url_effective}' "https://github.com/$REPO/releases/latest" 2>/dev/null | sed -n 's#.*/releases/tag/##p')"
+    if [ -z "$tag" ]; then
+      tag="$(curl -fsSL "https://api.github.com/repos/$REPO/releases/latest" 2>/dev/null | sed -n 's/.*"tag_name": *"\([^"]*\)".*/\1/p' | head -n1)"
+    fi
+    [ -n "$tag" ] || die "Couldn't find the latest release of $REPO. Set LEMBAR_VERSION=v<version> and run this again."
   fi
   version="${tag#v}"
   base="https://github.com/$REPO/releases/download/$tag"
